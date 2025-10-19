@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>InvestMachines — Single Page</title>
+  <style>
+:root{--bg:#0f1724;--card:#0b1220;--accent:#f59e0b;--muted:#94a3b8;--surface:#0b1220}
+*{box-sizing:border-box;font-family:Inter,ui-sans-serif,system-ui,Segoe UI,Roboto,'Helvetica Neue',Arial}
+body{margin:0;background:linear-gradient(180deg,#071020 0%, #081827 100%);color:#e6eef8}
+.topbar{display:flex;justify-content:space-between;align-items:center;padding:12px 20px;background:rgba(255,255,255,0.02)}
+.brand{font-weight:700;color:var(--accent)}
+nav a{color:#cfe7ff;margin-left:12px;text-decoration:none}
+.container{max-width:980px;margin:28px auto;padding:0 16px}
+.hero{padding:18px;background:rgba(255,255,255,0.02);border-radius:8px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:12px}
+.machine{background:rgba(255,255,255,0.03);padding:12px;border-radius:8px}
+.card{background:rgba(255,255,255,0.02);padding:12px;border-radius:8px;margin:12px 0}
+label{display:block;margin-top:8px;color:var(--muted);font-size:14px}
+input[type=number]{width:100%;padding:8px;margin-top:6px;border-radius:6px;border:1px solid rgba(255,255,255,0.06);background:transparent;color:inherit}
+button{background:var(--accent);border:none;color:#071020;padding:8px 12px;border-radius:6px;cursor:pointer}
+.muted{color:var(--muted);margin-top:12px}
+.features{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.feature{background:rgba(255,255,255,0.03);padding:8px 12px;border-radius:6px;border:1px solid rgba(255,255,255,0.03);color:#dff}
+.small{font-size:13px;color:var(--muted)}
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">InvestMachines</div>
+    <nav>
+      <button class="nav-btn" data-section="home">Home</button>
+      <button class="nav-btn" data-section="services">Services</button>
+      <button class="nav-btn" data-section="menu">Menu</button>
+    </nav>
+  </header>
+
+  <main class="container">
+    <!-- Home -->
+    <section id="home" class="view">
+      <div class="hero">
+        <h1>Welcome — choose a machine to invest</h1>
+        <p>Your balance: <strong id="balance">—</strong></p>
+      </div>
+
+      <section>
+        <h2>Available machines</h2>
+        <div id="machines" class="grid"></div>
+      </section>
+    </section>
+
+    <!-- Services -->
+    <section id="services" class="view" style="display:none">
+      <h1>Services</h1>
+      <div class="card">
+        <h3>Deposit</h3>
+        <p>Add funds to your wallet.</p>
+        <label>Amount</label>
+        <input id="deposit-amount" type="number" min="1" placeholder="Enter amount">
+        <button id="btn-deposit">Deposit</button>
+      </div>
+
+      <div class="card">
+        <h3>Withdraw</h3>
+        <p>Withdraw funds from your wallet.</p>
+        <label>Amount</label>
+        <input id="withdraw-amount" type="number" min="1" placeholder="Enter amount">
+        <button id="btn-withdraw">Withdraw</button>
+      </div>
+
+      <div id="services-msg" class="muted"></div>
+    </section>
+
+    <!-- Menu -->
+    <section id="menu" class="view" style="display:none">
+      <h1>Menu</h1>
+
+      <section class="features">
+        <button class="feature">Markets</button>
+        <button class="feature">Trade</button>
+        <button class="feature">Wallet</button>
+        <button class="feature">Orders</button>
+        <button class="feature">History</button>
+      </section>
+
+      <section>
+        <h2>Machine investment details</h2>
+        <div id="machine-details" class="card"></div>
+      </section>
+    </section>
+  </main>
+
+  <script>
+// Simple wallet and machines data for demo with optional localStorage persistence
+const STORAGE_KEY = 'investmachines_state_v1'
+const defaultState = {
+  balance: 5000,
+  machines: [
+    { id: 'M1', name: 'Alpha Miner', min: 50, max: 2000, rate: 0.08 },
+    { id: 'M2', name: 'Beta Rig', min: 100, max: 5000, rate: 0.12 },
+    { id: 'M3', name: 'Gamma Unit', min: 10, max: 500, rate: 0.05 },
+    { id: 'M4', name: 'Delta Farm', min: 500, max: 20000, rate: 0.2 }
+  ],
+  investments: []
+}
+
+function loadState(){
+  try{
+    const raw = localStorage.getItem(STORAGE_KEY)
+    if(raw) return JSON.parse(raw)
+  }catch(e){console.warn('loadState failed',e)}
+  return JSON.parse(JSON.stringify(defaultState))
+}
+
+function saveState(){
+  try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)) }catch(e){console.warn('save failed',e)}
+}
+
+const state = loadState()
+
+function format(n){return new Intl.NumberFormat().format(n)}
+
+// Render balance and machines on index
+function renderHome(){
+  const b = document.getElementById('balance')
+  if(b) b.textContent = '$' + format(state.balance)
+
+  const container = document.getElementById('machines')
+  if(!container) return
+  container.innerHTML = ''
+  state.machines.forEach(m => {
+    const el = document.createElement('div')
+    el.className = 'machine'
+    el.innerHTML = `<h3>${m.name}</h3>
+      <div class="small">Min: $${format(m.min)} • Max: $${format(m.max)}</div>
+      <div class="small">Expected monthly rate: ${Math.round(m.rate*100)}%</div>
+      <div style="margin-top:8px">
+        <input type="number" placeholder="Amount to invest" min="${m.min}" max="${m.max}" class="invest-input" data-id="${m.id}">
+        <button class="invest-btn" data-id="${m.id}">Invest</button>
+      </div>`
+  container.appendChild(el)
+  })
+
+  // attach invest handlers
+  document.querySelectorAll('.invest-btn').forEach(btn=>btn.addEventListener('click',e=>{
+    const id = e.currentTarget.dataset.id
+    const input = document.querySelector(`.invest-input[data-id="${id}"]`)
+    const amount = Number(input.value || 0)
+    const machine = state.machines.find(x=>x.id===id)
+  if(!machine){alert('Machine not found');return}
+  if(amount < machine.min || amount > machine.max){alert('Amount must be between '+machine.min+' and '+machine.max);return}
+  if(amount > state.balance){alert('Insufficient balance');return}
+  state.balance -= amount
+  state.investments.push({id: machine.id, name: machine.name, amount, date: new Date().toISOString()})
+  saveState()
+  alert('Invested $'+amount+' into '+machine.name)
+  renderHome()
+  }))
+}
+
+// Services: deposit and withdraw
+function setupServices(){
+  const dBtn = document.getElementById('btn-deposit')
+  const wBtn = document.getElementById('btn-withdraw')
+  const msg = document.getElementById('services-msg')
+  if(dBtn) dBtn.addEventListener('click',()=>{
+    const amt = Number(document.getElementById('deposit-amount').value || 0)
+    if(amt <= 0){msg.textContent = 'Enter valid amount';return}
+    state.balance += amt
+  msg.textContent = 'Deposited $'+amt
+  saveState()
+  renderHome(); setTimeout(()=>msg.textContent='',1500)
+  })
+  if(wBtn) wBtn.addEventListener('click',()=>{
+    const amt = Number(document.getElementById('withdraw-amount').value || 0)
+    if(amt <= 0){msg.textContent = 'Enter valid amount';return}
+    if(amt > state.balance){msg.textContent = 'Insufficient funds';return}
+    state.balance -= amt
+  msg.textContent = 'Withdrew $'+amt
+  saveState()
+  renderHome(); setTimeout(()=>msg.textContent='',1500)
+  })
+}
+
+// Menu: show machine details when clicking a machine in index
+function setupMenu(){
+  const details = document.getElementById('machine-details')
+  if(!details) return
+  const invList = state.investments.map(i=>`<li>${i.name}: $${format(i.amount)} — <span class="small">${new Date(i.date).toLocaleString()}</span></li>`).join('')
+  details.innerHTML = `
+    <p class="small">Select a machine on Home to see details. Or click a feature above.</p>
+    <h4>Your investments</h4>
+    <ul class="small">${invList || '<li class="small">No investments yet</li>'}</ul>
+  `
+}
+
+// Wire up common actions
+document.addEventListener('DOMContentLoaded',()=>{
+  // navigation
+  document.querySelectorAll('.nav-btn').forEach(btn=>{
+    btn.addEventListener('click',()=>{
+      const target = btn.dataset.section
+      document.querySelectorAll('.view').forEach(v=>v.style.display='none')
+      const el = document.getElementById(target)
+      if(el) el.style.display = ''
+      // refresh views
+      renderHome(); setupServices(); setupMenu()
+    })
+  })
+
+  renderHome()
+  setupServices()
+  setupMenu()
+})
+  </script>
+</body>
+</html>
